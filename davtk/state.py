@@ -583,15 +583,19 @@ class DaVTKState(object):
             colormap = self.settings["atom_types"][at_type]["colormap"]
             if colormap is None: # fixed color
                 if picked_a[i_at]:
-                    colormap_val = (1.0, 0.0, 0.0)
+                    colormap_val = 1.0
                 else:
-                    colormap_val = (0.0, 0.0, 0.0)
+                    colormap_val = 0.0
             else:
                 (colormap_name, colormap_field) = colormap
                 if picked_a[i_at]: # every colormap has picked color at max range + 1.0
-                    colormap_val = (self.settings["colormaps"][colormap_name][-1][0]+1.0, 0.0, 0.0)
+                    colormap_val = self.settings["colormaps"][colormap_name][-1][0]+1.0
                 else:
-                    colormap_val = (np.linalg.norm(at.arrays[colormap_field]), 0.0, 0.0)
+                    field_value = np.asarray(at.arrays[colormap_field][i_at])
+                    if field_value.ndim == 0:
+                        colormap_val = float(field_value)
+                    else:
+                        colormap_val = float(np.linalg.norm(field_value))
 
             for (p, s) in vis_images[i_at]:
                 points_lists[at_type].append(p)
@@ -625,18 +629,23 @@ class DaVTKState(object):
             # create polydata from points, radii, and values for colormap
             glyphs_data = vtk.vtkPolyData()
             glyphs_data.SetPoints(points)
-            glyphs_data.GetPointData().SetScalars(numpy_to_vtk(np.array(radius_lists[at_type])))
-            glyphs_data.GetPointData().SetVectors(numpy_to_vtk(np.array(colormap_vals_lists[at_type])))
+            radius_array = numpy_to_vtk(np.array(radius_lists[at_type]))
+            radius_array.SetName("radius")
+            glyphs_data.GetPointData().SetScalars(radius_array)
+            colormap_value_array = numpy_to_vtk(np.array(colormap_vals_lists[at_type]))
+            colormap_value_array.SetName("colormap_value")
+            glyphs_data.GetPointData().AddArray(colormap_value_array)
 
             # create spherical glyphs
             glyphs = vtk.vtkGlyph3D()
             glyphs.SetInputData(glyphs_data)
             glyphs.SetSourceConnection(self.shapes["sources"]["sphere"][0].GetOutputPort())
             glyphs.SetScaleModeToScaleByScalar()
-            glyphs.SetColorModeToColorByVector()
+            glyphs.SetColorModeToColorByScalar()
+            glyphs.SetInputArrayToProcess(3, 0, 0, vtk.vtkDataObject.FIELD_ASSOCIATION_POINTS, "colormap_value")
             glyphs.Update()
 
-            id_glyphs = vtk.vtkIdFilter()
+            id_glyphs = vtk.vtkGenerateIds()
             id_glyphs.SetInputConnection(glyphs.GetOutputPort())
             id_glyphs.SetPointIdsArrayName("IDs")
             id_glyphs.FieldDataOn()
@@ -644,7 +653,10 @@ class DaVTKState(object):
             # create mapper and set color LUT
             mapper = vtk.vtkPolyDataMapper()
             mapper.SetInputConnection(id_glyphs.GetOutputPort())
+            mapper.SetScalarModeToUsePointFieldData()
+            mapper.SelectColorArray("colormap_value")
             mapper.SetLookupTable(self.atom_type_luts[at_type])
+            mapper.UseLookupTableScalarRangeOn()
 
             # create actor
             actor = vtk.vtkActor()
@@ -929,7 +941,7 @@ class DaVTKState(object):
 
             glyphs.SetGlyphMethod(place_glyph)
 
-            id_glyphs = vtk.vtkIdFilter()
+            id_glyphs = vtk.vtkGenerateIds()
             id_glyphs.SetInputConnection(glyphs.GetOutputPort())
             id_glyphs.SetPointIdsArrayName("IDs")
             id_glyphs.FieldDataOn()
@@ -1153,7 +1165,8 @@ class DaVTKState(object):
 
     def create_atom_type_luts(self):
         # make sure every atom type exists, autogenerating if needed
-        for at_type in sorted(list(set(get_atom_type_list(self.settings, self.cur_at())))):
+        at_types = set([at_type for atoms in self.at_list for at_type in get_atom_type_list(self.settings, atoms)])
+        for at_type in sorted(at_types):
             s = self.settings["atom_types"][at_type]
 
         self.luts = {}

@@ -14,7 +14,10 @@ from davtk.settings import DavTKSettings
 from davtk.state import *
 from davtk.interactors import *
 
-from vtk.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
+# from vtk.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
+# workaround from vtk discourse
+#      https://discourse.vtk.org/t/issue-with-qvtkrenderwindowinteractor-and-pyside6-6-10-1-on-macos/16225/10?u=noamb
+from .QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 from PySide6.QtWidgets import QApplication, QMainWindow
 
 from davtk.parse_utils import ThrowingArgumentParser, add_material_args_to_parser
@@ -1089,8 +1092,8 @@ class Viewer(object):
         return None
 
 
-    _parser_X = ThrowingArgumentParser(prog="X",description="execute python code (Atoms object available as 'atoms', "
-        "DavTKSettings as 'settings'). Use '--' to separate command from X's arguments")
+    _parser_X = ThrowingArgumentParser(prog="X",description="execute python code (Current Atoms object available as 'atoms', "
+        "list of all atoms objects as 'atoms_l', DavTKSettings as 'settings'). Use '--' to separate command from X's arguments")
     _parser_X.add_argument("-all_frames", action="store_true", help="apply to all frames")
     _parser_X.add_argument("-global_context", "-g", action="store_true", help="run in global scope (for 'import', e.g.)")
     _parser_X.add_argument("command_line", nargs='+', help="X command line words")
@@ -1100,6 +1103,7 @@ class Viewer(object):
         ats = self._get_ats(all_frames)
         settings = self.davtk_state.settings
 
+        globals()["atoms_l"] = ats
         for atoms in ats:
             globals()["atoms"] = atoms
             if global_context:
