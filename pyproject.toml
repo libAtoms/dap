@@ -2,10 +2,9 @@
 
 name = "dap"
 requires-python = ">=3.9"
-# dependencies = ["ase", "vtk", "PyQt6<6.10", "numpy", "scipy"]
 # vtk >= 9.6 broken selection rectangle
 # https://gitlab.kitware.com/vtk/vtk/-/work_items/20265
-dependencies = ["ase", "vtk<9.6", "PySide6<6.10", "numpy", "scipy"]
+dependencies = ["ase", "vtk<9.6", "PySide6", "numpy", "scipy"]
 
 readme = "README.md"
 license = { file = "LICENSE" }
