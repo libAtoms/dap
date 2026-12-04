@@ -1153,7 +1153,8 @@ class DaVTKState(object):
 
     def create_atom_type_luts(self):
         # make sure every atom type exists, autogenerating if needed
-        for at_type in sorted(list(set(get_atom_type_list(self.settings, self.cur_at())))):
+        at_types = set([at_type for atoms in self.at_list for at_type in get_atom_type_list(self.settings, atoms)])
+        for at_type in sorted(at_types):
             s = self.settings["atom_types"][at_type]
 
         self.luts = {}
